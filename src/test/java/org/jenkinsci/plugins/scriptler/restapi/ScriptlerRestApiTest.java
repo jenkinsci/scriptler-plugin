@@ -116,6 +116,31 @@ class ScriptlerRestApiTest {
     }
 
     @Test
+    void testTriggerScriptWithNonStructuredForm() throws Exception {
+        try (JenkinsRule.WebClient webClient = j.createWebClient()) {
+            URL url = new URL(webClient.getContextPath() + "scriptler/triggerScript");
+            WebRequest req = new WebRequest(url, HttpMethod.POST);
+            req.setRequestParameters(List.of(
+                    new NameValuePair("id", SCRIPT_ID),
+                    new NameValuePair("node", "(built-in)"),
+                    new NameValuePair("script", "print \"hello $arg1, this is $arg2.\""),
+                    new NameValuePair("defineParams", "true"),
+                    new NameValuePair("name", "arg1"),
+                    new NameValuePair("value", "jenkins"),
+                    new NameValuePair("name", "arg2"),
+                    new NameValuePair("value", "plugin"),
+                    new NameValuePair("run", "Run"),
+                    new NameValuePair("json", "init")));
+            webClient.addCrumb(req);
+
+            Page page = webClient.getPage(req);
+
+            j.assertGoodStatus(page);
+            assertTrue(page.getWebResponse().getContentAsString().contains("hello jenkins, this is plugin."));
+        }
+    }
+
+    @Test
     void testUnknownScript() {
         try (JenkinsRule.WebClient webClient = j.createWebClient()) {
             assertThrows(
