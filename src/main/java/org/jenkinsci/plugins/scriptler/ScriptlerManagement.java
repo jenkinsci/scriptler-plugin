@@ -46,6 +46,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import jenkins.model.Jenkins;
+import net.sf.json.JSONException;
 import org.apache.commons.fileupload2.core.FileItem;
 import org.jenkinsci.plugins.scriptler.config.Parameter;
 import org.jenkinsci.plugins.scriptler.config.Script;
@@ -542,7 +543,18 @@ public class ScriptlerManagement extends ManagementLink implements RootAction {
             throws IOException, ServletException {
         checkPermission(ScriptlerPermissions.RUN_SCRIPTS);
 
-        final List<Parameter> parameters = UIHelper.extractParameters(req.getSubmittedForm());
+        List<Parameter> parameters;
+        try {
+            parameters = UIHelper.extractParameters(req.getSubmittedForm());
+        } catch (ServletException e) {
+            if (!(e.getCause() instanceof JSONException)) {
+                throw e;
+            }
+            // A raw form submit (for example Ctrl+Return in the CodeMirror editor) skips Jenkins'
+            // buildFormTree, leaving the hidden json field with its initial non-JSON value.
+            LOGGER.log(Level.FINE, "Submitted form is not structured JSON; reading raw form parameters", e);
+            parameters = UIHelper.extractRawParameters(req);
+        }
 
         boolean canByPassScriptApproval = Jenkins.get().hasPermission(ScriptlerPermissions.BYPASS_APPROVAL);
 
